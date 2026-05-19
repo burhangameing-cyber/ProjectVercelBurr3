@@ -1,0 +1,175 @@
+@import "tailwindcss" source("../");
+@import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+:root {
+  --bg-base: #08090a;
+  --bg-raised: #0f1012;
+  --bg-overlay: #161819;
+  --border: rgba(255, 255, 255, 0.06);
+  --border-strong: rgba(255, 255, 255, 0.11);
+  --text-primary: #ede9e3;
+  --text-secondary: #8c8986;
+  --text-muted: #4a4846;
+  --accent: #c8a84b;
+  --accent-dim: rgba(200, 168, 75, 0.14);
+  --green: #52b788;
+  --green-dim: rgba(82, 183, 136, 0.13);
+  --red: #e05252;
+  --red-dim: rgba(224, 82, 82, 0.11);
+  --blue: #5b8dee;
+  --scrollbar-color: rgba(255, 255, 255, 0.1);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, 'Helvetica Neue', sans-serif;
+  background: var(--bg-base);
+  color: var(--text-primary);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  min-height: 100vh;
+}
+
+input[type='range'] {
+  -webkit-appearance: none;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.1);
+  outline: none;
+}
+
+input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  cursor: pointer;
+  background: var(--accent);
+  border: 2px solid var(--bg-base);
+  transition: transform 0.15s;
+}
+
+input[type='range']::-webkit-slider-thumb:hover {
+  transform: scale(1.2);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: #3a3836;
+}
+
+input:focus,
+textarea:focus {
+  outline: none;
+  border-color: rgba(200, 168, 75, 0.35) !important;
+  box-shadow: 0 0 0 2px rgba(200, 168, 75, 0.08);
+}
+
+input[type='color'] {
+  cursor: pointer;
+}
+
+input[type='date']::-webkit-calendar-picker-indicator {
+  filter: invert(0.3);
+  cursor: pointer;
+}
+
+::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-color, rgba(255, 255, 255, 0.1));
+  border-radius: 2px;
+}
+
+/* ─── Theme transitions ────────────────────────────────────────────────────── */
+
+div, header, nav, main, section, aside, article, span, p, h1, h2, h3, h4, h5 {
+  transition-property: color, border-color, background-color, box-shadow;
+  transition-duration: 0.3s;
+  transition-timing-function: ease;
+}
+
+/* ─── Microanimations ──────────────────────────────────────────────────────── */
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes checkPop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.3); }
+  100% { transform: scale(1); }
+}
+
+@keyframes streakGlow {
+  0%, 100% { box-shadow: 0 0 0 0 transparent; }
+  50% { box-shadow: 0 0 10px 2px rgba(200, 168, 75, 0.3); }
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.tab-content {
+  animation: slideUp 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.fade-in {
+  animation: fadeIn 0.18s ease;
+}
+
+/* ─── Interactive card hover ──────────────────────────────────────────────── */
+
+.card-hover {
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease !important;
+}
+
+.card-hover:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+}
+
+/* ─── Button interactions ─────────────────────────────────────────────────── */
+
+button {
+  transition: transform 0.1s ease, opacity 0.15s ease, background-color 0.2s ease, border-color 0.2s ease;
+}
+
+button:hover {
+  opacity: 0.88;
+}
+
+button:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+/* ─── Nav scrollbar hide ──────────────────────────────────────────────────── */
+
+nav::-webkit-scrollbar {
+  display: none;
+}
