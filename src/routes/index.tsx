@@ -731,6 +731,218 @@ function totalEx(day: DayData) {
   return day.sections.reduce((s, sec) => s + sec.exercises.length, 0)
 }
 
+// ─── Muscle volume ────────────────────────────────────────────────────────────
+
+const MUSCLE_SECTION_MAP: Record<string, string[]> = {
+  'Compound Opener': ['back', 'arms'],
+  'Chest': ['chest'],
+  'Biceps': ['arms'],
+  'AW — Outside': ['forearms'],
+  'AW — Inside': ['forearms'],
+  'AW Technique': ['forearms'],
+  'Blood Flow': ['forearms'],
+  'Shoulders': ['shoulders'],
+  'Shoulders + Skill': ['shoulders'],
+  'Traps + Skill': ['back', 'shoulders'],
+  'Back': ['back'],
+  'Triceps': ['arms'],
+  'Legs': ['legs'],
+  'Core': ['core'],
+  'Recovery': [],
+  'Session': [],
+}
+
+function calcMuscleVolume(
+  completion: Record<string, Record<string, boolean>>,
+  wk: string,
+): Record<string, number> {
+  const groups: Record<string, { done: number; total: number }> = {
+    chest: { done: 0, total: 0 },
+    back: { done: 0, total: 0 },
+    shoulders: { done: 0, total: 0 },
+    arms: { done: 0, total: 0 },
+    forearms: { done: 0, total: 0 },
+    core: { done: 0, total: 0 },
+    legs: { done: 0, total: 0 },
+  }
+  SCHEDULE.forEach((day, dayIdx) => {
+    const dk = `${wk}_${dayIdx}`
+    day.sections.forEach((sec) => {
+      const muscles = MUSCLE_SECTION_MAP[sec.name] ?? []
+      if (!muscles.length) return
+      sec.exercises.forEach((_, exIdx) => {
+        const exKey = `${sec.name}_${exIdx}`
+        const done = !!completion[dk]?.[exKey]
+        muscles.forEach((m) => {
+          if (groups[m]) {
+            groups[m].total++
+            if (done) groups[m].done++
+          }
+        })
+      })
+    })
+  })
+  const result: Record<string, number> = {}
+  for (const [key, val] of Object.entries(groups)) {
+    result[key] = val.total > 0 ? val.done / val.total : 0
+  }
+  return result
+}
+
+// ─── Muscle Heatmap component ────────────────────────────────────────────────
+
+function MuscleHeatmap({
+  volume,
+  T,
+  anim,
+  grad,
+}: {
+  volume: Record<string, number>
+  T: ThemeConfig
+  anim: boolean
+  grad: boolean
+}) {
+  const [view, setView] = useState<'front' | 'back'>('front')
+
+  function fillColor(key: string): string {
+    const v = volume[key] ?? 0
+    if (v === 0) return T.surfaceAlt
+    if (v < 0.25) return `${T.accent}33`
+    if (v < 0.55) return `${T.accent}66`
+    if (v < 0.85) return `${T.accent}99`
+    return T.green + 'bb'
+  }
+
+  function strokeColor(key: string): string {
+    const v = volume[key] ?? 0
+    if (v === 0) return T.border
+    if (v < 0.25) return `${T.accent}55`
+    if (v < 0.55) return `${T.accent}88`
+    if (v < 0.85) return T.accent
+    return T.green
+  }
+
+  const GROUPS = [
+    { key: 'chest', label: 'Chest' },
+    { key: 'back', label: 'Back' },
+    { key: 'shoulders', label: 'Shoulders' },
+    { key: 'arms', label: 'Arms' },
+    { key: 'forearms', label: 'Forearms' },
+    { key: 'core', label: 'Core' },
+    { key: 'legs', label: 'Legs' },
+  ]
+
+  const tr = anim ? 'fill 0.35s ease, stroke 0.35s ease' : 'none'
+
+  return (
+    <>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+        <span style={{ fontSize: 9, color: T.textMuted, textTransform: 'uppercase', letterSpacing: '0.12em', fontWeight: 600 }}>
+          Muscle Volume — This Week
+        </span>
+        <div style={{ display: 'flex', gap: 5 }}>
+          {(['front', 'back'] as const).map((v) => (
+            <button
+              key={v}
+              onClick={() => setView(v)}
+              style={{
+                padding: '3px 10px',
+                borderRadius: 5,
+                border: `1px solid ${view === v ? T.accent + '55' : T.border}`,
+                background: view === v ? `${T.accent}18` : 'transparent',
+                color: view === v ? T.accent : T.textMuted,
+                fontSize: 9,
+                fontWeight: 700,
+                cursor: 'pointer',
+                textTransform: 'uppercase',
+                letterSpacing: '0.1em',
+              }}
+            >
+              {v}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div style={{ display: 'flex', gap: 14, alignItems: 'flex-start' }}>
+        <svg viewBox="0 0 160 300" width={120} height={225} style={{ display: 'block', flexShrink: 0 }}>
+          {view === 'front' ? (
+            <>
+              <path d="M 66 50 L 94 50 L 92 93 L 68 93 Z" fill={fillColor('chest')} stroke={strokeColor('chest')} strokeWidth="1.2" style={{ transition: tr }} />
+              <rect x="67" y="94" width="26" height="42" rx="4" fill={fillColor('core')} stroke={strokeColor('core')} strokeWidth="1.2" style={{ transition: tr }} />
+            </>
+          ) : (
+            <>
+              <path d="M 58 50 L 102 50 L 98 96 L 62 96 Z" fill={fillColor('back')} stroke={strokeColor('back')} strokeWidth="1.2" style={{ transition: tr }} />
+              <rect x="64" y="97" width="32" height="39" rx="4" fill={fillColor('back')} stroke={strokeColor('back')} strokeWidth="1.2" style={{ transition: tr }} />
+            </>
+          )}
+          <ellipse cx="48" cy="59" rx="22" ry="14" fill={fillColor('shoulders')} stroke={strokeColor('shoulders')} strokeWidth="1.2" style={{ transition: tr }} />
+          <ellipse cx="112" cy="59" rx="22" ry="14" fill={fillColor('shoulders')} stroke={strokeColor('shoulders')} strokeWidth="1.2" style={{ transition: tr }} />
+          <circle cx="80" cy="22" r="18" fill={T.surfaceAlt} stroke={T.border} strokeWidth="1.5" />
+          <rect x="74" y="39" width="12" height="12" rx="3" fill={T.surfaceAlt} stroke={T.border} strokeWidth="1" />
+          <ellipse cx="37" cy="103" rx="13" ry="31" fill={fillColor('arms')} stroke={strokeColor('arms')} strokeWidth="1.2" style={{ transition: tr }} />
+          <ellipse cx="123" cy="103" rx="13" ry="31" fill={fillColor('arms')} stroke={strokeColor('arms')} strokeWidth="1.2" style={{ transition: tr }} />
+          <ellipse cx="31" cy="154" rx="11" ry="26" fill={fillColor('forearms')} stroke={strokeColor('forearms')} strokeWidth="1.2" style={{ transition: tr }} />
+          <ellipse cx="129" cy="154" rx="11" ry="26" fill={fillColor('forearms')} stroke={strokeColor('forearms')} strokeWidth="1.2" style={{ transition: tr }} />
+          {view === 'front' ? (
+            <>
+              <rect x="61" y="138" width="21" height="88" rx="6" fill={fillColor('legs')} stroke={strokeColor('legs')} strokeWidth="1.2" style={{ transition: tr }} />
+              <rect x="84" y="138" width="21" height="88" rx="6" fill={fillColor('legs')} stroke={strokeColor('legs')} strokeWidth="1.2" style={{ transition: tr }} />
+            </>
+          ) : (
+            <>
+              <path d="M 61 138 L 99 138 L 97 158 L 63 158 Z" fill={fillColor('legs')} stroke={strokeColor('legs')} strokeWidth="1.2" style={{ transition: tr }} />
+              <rect x="61" y="159" width="21" height="67" rx="6" fill={fillColor('legs')} stroke={strokeColor('legs')} strokeWidth="1.2" style={{ transition: tr }} />
+              <rect x="84" y="159" width="21" height="67" rx="6" fill={fillColor('legs')} stroke={strokeColor('legs')} strokeWidth="1.2" style={{ transition: tr }} />
+            </>
+          )}
+        </svg>
+
+        <div style={{ flex: 1, paddingTop: 4 }}>
+          {GROUPS.map((g) => {
+            const v = volume[g.key] ?? 0
+            const pct = Math.round(v * 100)
+            const barColor = pct >= 80 ? T.green : T.accent
+            return (
+              <div key={g.key} style={{ marginBottom: 10 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 3 }}>
+                  <span style={{ fontSize: 10, color: T.textSec }}>{g.label}</span>
+                  <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 10, color: pct > 0 ? barColor : T.textDim, fontWeight: 600 }}>
+                    {pct}%
+                  </span>
+                </div>
+                <div style={{ height: 4, background: T.border, borderRadius: 2, overflow: 'hidden' }}>
+                  <div style={{
+                    height: '100%',
+                    width: `${pct}%`,
+                    borderRadius: 2,
+                    background: grad ? `linear-gradient(90deg, ${barColor}, ${barColor}88)` : barColor,
+                    transition: anim ? 'width 0.5s cubic-bezier(0.4,0,0.2,1)' : 'none',
+                  }} />
+                </div>
+              </div>
+            )
+          })}
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+            {[
+              { label: 'None', color: T.border },
+              { label: 'Low', color: `${T.accent}55` },
+              { label: 'Med', color: T.accent },
+              { label: 'High', color: T.green },
+            ].map((l) => (
+              <div key={l.label} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                <div style={{ width: 8, height: 8, borderRadius: 2, background: l.color }} />
+                <span style={{ fontSize: 9, color: T.textDim, letterSpacing: '0.05em' }}>{l.label}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </>
+  )
+}
+
 // ─── Dashboard ────────────────────────────────────────────────────────────────
 
 function Dashboard() {
@@ -1869,6 +2081,204 @@ function Dashboard() {
         ══════════════════════════════════════════ */}
         {tab === 'progress' && (
           <div className="tab-content">
+
+            {/* ── Dynamic Progress Insights ── */}
+            {(() => {
+              const sortedProg = [...progress].sort((a, b) => a.date.localeCompare(b.date))
+              const lat = sortedProg[sortedProg.length - 1]
+              const prev2 = sortedProg[sortedProg.length - 2]
+
+              const strNow = lat
+                ? (parseFloat(lat.bench || '0') || 0) + (parseFloat(lat.weightedPullup || '0') || 0) * 1.5
+                : 0
+              const strPrev = prev2
+                ? (parseFloat(prev2.bench || '0') || 0) + (parseFloat(prev2.weightedPullup || '0') || 0) * 1.5
+                : 0
+              const strDelta = lat && prev2 ? strNow - strPrev : 0
+              const strTrend = strDelta > 0 ? 'up' : strDelta < 0 ? 'down' : 'flat'
+
+              const bwNow = lat ? parseFloat(lat.bodyweight || '0') || 0 : 0
+              const bwPrev = prev2 ? parseFloat(prev2.bodyweight || '0') || 0 : 0
+              const bwDelta = lat && prev2 ? bwNow - bwPrev : 0
+              const goalBw = parseFloat(profile.goalWeight || '0') || 0
+              const bwToGoal = goalBw && bwNow ? Math.abs(bwNow - goalBw).toFixed(1) : null
+              const bwTrend = bwDelta > 0 ? 'up' : bwDelta < 0 ? 'down' : 'flat'
+
+              const consTrend = adherence >= 70 ? 'up' : adherence >= 35 ? 'flat' : 'down'
+
+              const recent5 = sessions.slice(0, 5)
+              const tableWR = recent5.length > 0
+                ? Math.round(
+                    recent5.reduce((sum, s) => {
+                      const w = parseInt(s.wins || '0') || 0
+                      const l = parseInt(s.losses || '0') || 0
+                      return sum + (w + l > 0 ? w / (w + l) : 0.5)
+                    }, 0) /
+                    recent5.length *
+                    100,
+                  )
+                : -1
+              const tblTrend = tableWR >= 55 ? 'up' : tableWR >= 40 ? 'flat' : 'down'
+
+              const cards = [
+                {
+                  label: 'Strength',
+                  value: lat?.bench ? `${lat.bench} kg` : '—',
+                  sub:
+                    lat && prev2 && strDelta !== 0
+                      ? `${strDelta > 0 ? '+' : ''}${Math.round(strDelta)} pts`
+                      : lat
+                        ? 'Baseline'
+                        : 'No data',
+                  trend: strTrend,
+                  note:
+                    strDelta > 0
+                      ? 'Trending up'
+                      : strDelta < 0
+                        ? 'Slight dip'
+                        : lat
+                          ? 'Holding steady'
+                          : 'Log 2 entries',
+                  color: strTrend === 'up' ? T.green : strTrend === 'down' ? T.red : T.textSec,
+                },
+                {
+                  label: 'Bodyweight',
+                  value: bwNow ? `${bwNow} kg` : '—',
+                  sub:
+                    bwDelta !== 0 && lat && prev2
+                      ? `${bwDelta > 0 ? '+' : ''}${bwDelta.toFixed(1)} kg`
+                      : bwToGoal
+                        ? `${bwToGoal} from goal`
+                        : 'Log entries',
+                  trend: bwTrend,
+                  note: bwToGoal ? `${bwToGoal} kg from goal` : 'Set goal in Profile',
+                  color: T.accent,
+                },
+                {
+                  label: 'Consistency',
+                  value: `${adherence}%`,
+                  sub: 'This week',
+                  trend: consTrend,
+                  note:
+                    adherence >= 80
+                      ? 'Excellent week'
+                      : adherence >= 60
+                        ? 'Good progress'
+                        : adherence >= 35
+                          ? 'Keep going'
+                          : 'Start strong',
+                  color: adherence >= 70 ? T.green : adherence >= 35 ? T.accent : T.red,
+                },
+                {
+                  label: 'Table W/L',
+                  value: tableWR >= 0 ? `${tableWR}%` : '—',
+                  sub: recent5.length > 0 ? `Last ${recent5.length} sessions` : 'No sessions yet',
+                  trend: tableWR >= 0 ? tblTrend : 'flat',
+                  note:
+                    tableWR >= 0
+                      ? tableWR >= 60
+                        ? 'Strong results'
+                        : tableWR >= 40
+                          ? 'Competitive'
+                          : 'Focus technique'
+                      : 'Log table sessions',
+                  color: tableWR >= 55 ? T.green : tableWR >= 40 ? T.textSec : tableWR >= 0 ? T.red : T.textSec,
+                },
+              ]
+
+              return (
+                <div style={{ marginBottom: 20 }}>
+                  <div
+                    style={{
+                      fontSize: 9,
+                      color: T.textMuted,
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.12em',
+                      fontWeight: 600,
+                      marginBottom: 12,
+                    }}
+                  >
+                    Progress Insights
+                  </div>
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))',
+                      gap: 10,
+                    }}
+                  >
+                    {cards.map((ic) => (
+                      <div key={ic.label} style={CS({ padding: '14px 16px' })} className="card-hover">
+                        <div
+                          style={{
+                            fontSize: 9,
+                            color: T.textMuted,
+                            textTransform: 'uppercase',
+                            letterSpacing: '0.1em',
+                            marginBottom: 8,
+                            fontWeight: 600,
+                          }}
+                        >
+                          {ic.label}
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, marginBottom: 5 }}>
+                          <span
+                            style={{
+                              fontFamily: "'JetBrains Mono', monospace",
+                              fontSize: 22,
+                              fontWeight: 700,
+                              color: ic.color,
+                              lineHeight: 1,
+                            }}
+                          >
+                            {ic.value}
+                          </span>
+                          <span
+                            style={{
+                              fontSize: 14,
+                              fontWeight: 700,
+                              color:
+                                ic.trend === 'up'
+                                  ? T.green
+                                  : ic.trend === 'down'
+                                    ? T.red
+                                    : T.textMuted,
+                              lineHeight: 1,
+                            }}
+                          >
+                            {ic.trend === 'up' ? '↑' : ic.trend === 'down' ? '↓' : '→'}
+                          </span>
+                        </div>
+                        <div
+                          style={{
+                            fontFamily: "'JetBrains Mono', monospace",
+                            fontSize: 10,
+                            color: T.textSec,
+                            marginBottom: 4,
+                          }}
+                        >
+                          {ic.sub}
+                        </div>
+                        <div style={{ fontSize: 10, color: T.textMuted, lineHeight: 1.4 }}>
+                          {ic.note}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )
+            })()}
+
+            {/* ── Muscle Heatmap ── */}
+            <div style={{ ...CS({ padding: '18px 20px' }), marginBottom: 20 }}>
+              <MuscleHeatmap
+                volume={calcMuscleVolume(completion, wk)}
+                T={T}
+                anim={anim}
+                grad={grad}
+              />
+            </div>
+
             {/* Latest stats row */}
             {progress.length > 0 &&
               (() => {
